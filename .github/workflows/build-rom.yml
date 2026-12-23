@@ -93,9 +93,21 @@ jobs:
 
     - name: Install required packages
       run: |
-        sed -i 's/\bqemu-user-static\b/qemu-user-binfmt-hwe/g' scripts/utils/install_packages.sh
-        grep -rn "qemu-user-static" scripts/ || true
         source scripts/utils/install_packages.sh
+
+        # Inspect where qemu-user-static actually comes from in the loaded functions
+        declare -f deps_install_debian | grep -n -C 5 "qemu" || true
+        grep -rn "qemu" scripts/ || true
+
+        # Rewrite PACKAGES in-memory if present
+        if declare -p PACKAGES >/dev/null 2>&1; then
+          for i in "${!PACKAGES[@]}"; do
+            if [[ "${PACKAGES[$i]}" == *"qemu-user-static"* ]]; then
+              PACKAGES[$i]="qemu-user-binfmt-hwe"
+            fi
+          done
+        fi
+
         deps_install
 
     - name: Install Android build-tools
