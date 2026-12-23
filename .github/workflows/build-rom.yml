@@ -86,28 +86,29 @@ jobs:
     - name: Free disk space (3/3)
       uses: rokibhasansagar/slimhub_actions@main
 
-    - name: Install QEMU binfmt support
+    - name: Install apt qemu-user-static shim & QEMU
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y qemu-user-binfmt-hwe qemu-user-hwe
+        sudo tee /usr/local/bin/apt >/dev/null <<'EOF'
+        #!/usr/bin/env bash
+        args=()
+        for arg in "$@"; do
+          if [ "$arg" = "qemu-user-static" ]; then
+            args+=("qemu-user-binfmt-hwe")
+          else
+            args+=("$arg")
+          fi
+        done
+        exec /usr/bin/apt "${args[@]}"
+        EOF
+        sudo chmod +x /usr/local/bin/apt
+
+        grep -rn "qemu-user-static" . || true
+        sudo /usr/bin/apt-get update -qq
+        sudo /usr/bin/apt-get install -y qemu-user-binfmt-hwe qemu-user-hwe
 
     - name: Install required packages
       run: |
         source scripts/utils/install_packages.sh
-
-        # Inspect where qemu-user-static actually comes from in the loaded functions
-        declare -f deps_install_debian | grep -n -C 5 "qemu" || true
-        grep -rn "qemu" scripts/ || true
-
-        # Rewrite PACKAGES in-memory if present
-        if declare -p PACKAGES >/dev/null 2>&1; then
-          for i in "${!PACKAGES[@]}"; do
-            if [[ "${PACKAGES[$i]}" == *"qemu-user-static"* ]]; then
-              PACKAGES[$i]="qemu-user-binfmt-hwe"
-            fi
-          done
-        fi
-
         deps_install
 
     - name: Install Android build-tools
