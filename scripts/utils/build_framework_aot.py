@@ -456,143 +456,39 @@ Q64=/qemu-aarch64-static
 Q32=/qemu-arm-static
 ART=/apex/com.android.art/bin
 out=/work/out
-w=$out/work
+w=\$out/work
 F=/data/system/environ/classpath
-BCP=$(sed -n 's/^export BOOTCLASSPATH //p' "$F")
-DCP=$(sed -n 's/^export DEX2OATBOOTCLASSPATH //p' "$F")
+BCP=\$(sed -n 's/^export BOOTCLASSPATH //p' "\$F")
+DCP=\$(sed -n 's/^export DEX2OATBOOTCLASSPATH //p' "\$F")
 [ -n "$BCP" ] && [ -n "$DCP" ] || {{ echo "no classpath"; exit 1; }}
-rm -rf "$out"; mkdir -p "$out/arm64" "$out/arm" "$w/arm64" "$w/arm"
+rm -rf "\$out"; mkdir -p "$out/arm64" "$out/arm" "$w/arm64" "$w/arm"
 x=""; y=""; a=""
 for j in $(echo "$BCP" | tr ':' ' '); do
-  case ":$DCP:" in
-    *":$j:"*) y="$y --dex-file=$j --dex-location=$j"; a="$a --apk=$j --dex-location=$j" ;;
-    *) x="$x --dex-file=$j --dex-location=$j" ;;
+  case ":\$DCP:" in
+    *":\$j:"*) y="$y --dex-file=$j --dex-location=$j"; a="$a --apk=$j --dex-location=$j" ;;
+    *) x="\$x --dex-file=$j --dex-location=$j" ;;
   esac
 done
 grep -E '^[a-zA-Z]' /system/etc/preloaded-classes | sed 's/\\./\\//g; s/^/L/; s/$/;/' > "$w/classes.txt"
 echo "profman: generating boot profile"
-nice -n 10 "$Q64" "$ART/profman" --create-profile-from="$w/classes.txt" $a --reference-profile-file="$w/boot.prof" --output-profile-type=boot > "$w/profman.log" 2>&1 || {{ echo "profman failed"; cat "$w/profman.log"; exit 1; }}
+nice -n 10 "$Q64" "$ART/profman" --create-profile-from="$w/classes.txt" $a --reference-profile-file="$w/boot.prof" --output-profile-type=boot > "$w/profman.log" 2>&1 || {{ echo "profman failed"; cat "\$w/profman.log"; exit 1; }}
 build_arch() {{
-  local arch=$1 q=$2 compiler=$3 isa=$4 v=$5 base=$6 jobs=$7 filter=$8 debug_flag=$9 heap_max=${{10:-512m}}
-  local c="--instruction-set=$isa --instruction-set-variant=${{v:-generic}} --instruction-set-features=default --android-root=out/empty --compiler-filter=$filter --profile-file=$w/boot.prof $debug_flag --no-watch-dog -j${{jobs}} --runtime-arg -Xms64m --runtime-arg -Xmx${{heap_max}}"
+  local arch=\$1 q=\$2 compiler=\$3 isa=\$4 v=\$5 base=\$6 jobs=\$7 filter=\$8 debug_flag=$9 heap_max=${{10:-512m}}
+  local c="--instruction-set=\$isa --instruction-set-variant=${{v:-generic}} --instruction-set-features=default --android-root=out/empty --compiler-filter=$filter --profile-file=$w/boot.prof $debug_flag --no-watch-dog -j${{jobs}} --runtime-arg -Xms64m --runtime-arg -Xmx${{heap_max}}"
   echo "dex2oat: building $arch primary boot images (base=$base, -j$jobs, filter=$filter)"
-  nice -n 10 "$q" "$ART/$compiler" $c $y --image="$out/$arch/boot.art" --oat-file="$out/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --base="$base" --runtime-arg -Xbootclasspath:"$DCP" --runtime-arg -Xbootclasspath-locations:"$DCP" > "$w/primary-$arch.log" 2>&1 || return 1
-  echo "dex2oat: building $arch extension boot images"
-  nice -n 10 "$q" "$ART/$compiler" $c --boot-image="$out/boot.art" $x --single-image --image="$w/$arch/boot.art" --oat-file="$w/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --runtime-arg -Xbootclasspath:"$BCP" --runtime-arg -Xbootclasspath-locations:"$BCP" > "$w/ext-$arch.log" 2>&1 || {{ echo "$arch extension dex2oat failed"; cat "$w/ext-$arch.log"; return 2; }}
+  nice -n 10 "\$q" "$ART/$compiler" $c$y --image="$out/$arch/boot.art" --oat-file="$out/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --base="$base" --runtime-arg -Xbootclasspath:"$DCP" --runtime-arg -Xbootclasspath-locations:"$DCP" > "$w/primary-$arch.log" 2>&1 || return 1
+  echo "dex2oat: building \$arch extension boot images"
+  nice -n 10 "$q" "$ART/$compiler" $c --boot-image="$out/boot.art" $x --single-image --image="$w/$arch/boot.art" --oat-file="$w/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --runtime-arg -Xbootclasspath:"$BCP" --runtime-arg -Xbootclasspath-locations:"$BCP" > "$w/ext-$arch.log" 2>&1 \vert{}\vert{} {{ echo "$arch extension dex2oat failed"; cat "$w/ext-$arch.log"; return 2; }}
   mv "$w"/$arch/* "$out/$arch/"
-  [ -s "$out/$arch/boot-framework.oat" ] && [ -s "$out/$arch/boot-framework-adservices.oat" ] || {{ echo "$arch boot images missing"; return 3; }}
+  [ -s "\$out/$arch/boot-framework.oat" ] && [ -s "$out/$arch/boot-framework-adservices.oat" ] \vert{}\vert{} {{ echo "$arch boot images missing"; return 3; }}
 }}
-build_arch arm64 "$Q64" dex2oat64 arm64 "{variant64}" 0x70000000 6 speed --generate-mini-debug-info 512m || {{ echo "arm64 dex2oat failed"; cat "$w/primary-arm64.log" 2>/dev/null || true; exit 1; }}
+build_arch arm64 "\$Q64" dex2oat64 arm64 "{variant64}" 0x70000000 6 speed --generate-mini-debug-info 512m || {{ echo "arm64 dex2oat failed"; cat "\$w/primary-arm64.log" 2>/dev/null || true; exit 1; }}
 arm_ok=0
 for attempt in \
   "0x70000000 2 speed --generate-mini-debug-info 512m" \
   "0x60000000 2 speed --generate-mini-debug-info 512m" \
-  "0x50000000 1 speed  256m" \
-  "0x60000000 1 quicken  256m" \
-  "0x60000000 1 verify  256m"
+  "0x50000000 1 speed none 256m" \
+  "0x60000000 1 quicken none 256m" \
+  "0x60000000 1 verify none 256m"
 do
-  set -- $attempt
-  base=$1; jobs=$2; filter=$3; dbg=${{4:-}}; heap=$5
-  rm -rf "$out/arm" "$w/arm"; mkdir -p "$out/arm" "$w/arm"
-  rc=0
-  build_arch arm "$Q32" dex2oat32 arm "{variant32}" "$base" "$jobs" "$filter" "$dbg" "$heap" || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    arm_ok=1
-    break
-  fi
-  echo "=== arm dex2oat failed (rc=$rc, base=$base, -j$jobs, filter=$filter) ==="
-  cat "$w/primary-arm.log" 2>/dev/null || true
-  if [ "$rc" -eq 2 ]; then
-    cat "$w/ext-arm.log" 2>/dev/null || true
-  fi
-done
-[ "$arm_ok" -eq 1 ] || {{ echo "arm dex2oat failed across all attempts"; exit 1; }}
-rm -rf "$out/work"
-echo "ART boot images built"
-""",
-            encoding="utf-8",
-        )
-
-        qemu_inside = "/qemu-aarch64-static"
-        base_bwrap = [
-            bwrap,
-            "--bind", str(qroot), "/",
-            "--ro-bind", "/usr", "/usr",
-            "--ro-bind", "/lib", "/lib",
-            "--ro-bind", "/lib64", "/lib64",
-            "--ro-bind", "/etc", "/etc",
-            "--ro-bind", str(system_dir), "/system",
-            "--ro-bind", str(system_ext_dir) if system_ext_dir else str(qroot / "system_ext"), "/system_ext",
-            "--ro-bind", qemu, qemu_inside,
-            "--ro-bind", qemu_arm, "/qemu-arm-static",
-            "--proc", "/proc",
-            "--dev", "/dev",
-            "--chdir", "/",
-        ]
-
-        # Linker configuration for the Android binaries we are about to run.
-        linker_out = qwork / "linkerconfig"
-        linker_out.mkdir(parents=True, exist_ok=True)
-        log("generating linker configuration...")
-        run_checked(
-            base_bwrap + [
-                qemu_inside,
-                "/apex/com.android.runtime/bin/linkerconfig",
-                "--target",
-                "/work/linkerconfig",
-            ],
-            "linkerconfig",
-        )
-        if not (linker_out / "ld.config.txt").is_file() or not (
-            linker_out / "com.android.art" / "ld.config.txt"
-        ).is_file():
-            die("linkerconfig did not generate the expected configuration files")
-
-        log("compiling framework boot images under qemu (this takes about a minute)...")
-        run_checked(
-            base_bwrap + [
-                "--ro-bind", str(linker_out), "/linkerconfig",
-                "/usr/bin/bash",
-                "/work/run_build.sh",
-            ],
-            "qemu dex2oat build",
-        )
-
-        total_mb = 0
-        aot_hash = hashlib.sha256()
-        for arch in ("arm64", "arm"):
-            built = qwork / "out" / arch
-            missing = [name for name in REQUIRED_OUTPUTS if not (built / name).is_file() or (built / name).stat().st_size == 0]
-            if missing:
-                die(f"{arch} boot image build is incomplete, missing: " + ", ".join(missing))
-
-            target = framework_dir / arch
-            if target.exists():
-                shutil.rmtree(target)
-            shutil.copytree(built, target)
-            for item in target.iterdir():
-                if item.is_file():
-                    os.chmod(item, 0o644)
-            os.chmod(target, 0o755)
-            total_mb += sum(p.stat().st_size for p in target.iterdir() if p.is_file()) // (1024 * 1024)
-            aot_hash.update((target / "boot-framework.oat").read_bytes())
-            log(f"installed {arch} framework boot images into system/framework/{arch}")
-        log(f"installed framework boot images ({total_mb} MB)")
-
-        # Let the ROM's first-boot script know when the framework boot image
-        # changed, so SystemUI/launcher/Settings are recompiled against it.
-        aot_id = aot_hash.hexdigest()[:16]
-        prop_file = system_dir / "build.prop"
-        if prop_file.is_file():
-            lines = prop_file.read_text(errors="replace").splitlines()
-            lines = [line for line in lines if not line.startswith("ro.lumi.aot.id=")]
-            lines = [line for line in lines if not line.startswith("dalvik.vm.boot-image=")]
-            lines.append(f"ro.lumi.aot.id={aot_id}")
-            lines.append("dalvik.vm.boot-image=/system/framework/boot.art:/system/framework/boot-framework-adservices.art")
-            prop_file.write_text("\n".join(lines) + "\n")
-            log(f"recorded ro.lumi.aot.id={aot_id} and dalvik.vm.boot-image in system/build.prop")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+  set -- $attempt base=$
