@@ -71,7 +71,8 @@ deps_install_debian() {
         fontconfig
         python3-protobuf
         libprotobuf32t64
-        qemu-user-static
+        qemu-user-binfmt-hwe
+        qemu-user-hwe
         bubblewrap
     )
 
@@ -133,7 +134,8 @@ deps_install_arch() {
         python-protobuf
         protobuf
         android-tools
-        qemu-user-static
+        qemu-user
+        qemu-user-binfmt
         bubblewrap
     )
 
@@ -246,3 +248,6 @@ deps_cleanup() {
     sudo apt autoremove -y
     rm -rf ~/.cache/*
 }
+```[cite: 4]
+
+If a downstream script explicitly looks for `/usr/bin/qemu-*-static` paths instead of `qemu-*`, add a tiny check right after `deps_install_debian` to symlink only the binaries your build uses (for example `qemu-aarch64-static` -> `qemu-aarch64`), rather than relying on the removed `qemu-user-static` metapackage.
