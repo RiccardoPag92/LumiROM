@@ -86,26 +86,6 @@ jobs:
     - name: Free disk space (3/3)
       uses: rokibhasansagar/slimhub_actions@main
 
-    - name: Install apt qemu-user-static shim & QEMU
-      run: |
-        sudo tee /usr/local/bin/apt >/dev/null <<'EOF'
-        #!/usr/bin/env bash
-        args=()
-        for arg in "$@"; do
-          if [ "$arg" = "qemu-user-static" ]; then
-            args+=("qemu-user-binfmt-hwe")
-          else
-            args+=("$arg")
-          fi
-        done
-        exec /usr/bin/apt "${args[@]}"
-        EOF
-        sudo chmod +x /usr/local/bin/apt
-
-        grep -rn "qemu-user-static" . || true
-        sudo /usr/bin/apt-get update -qq
-        sudo /usr/bin/apt-get install -y qemu-user-binfmt-hwe qemu-user-hwe
-
     - name: Install required packages
       run: |
         source scripts/utils/install_packages.sh
