@@ -89,7 +89,7 @@ jobs:
     - name: Install QEMU binfmt support
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y qemu-user-binfmt-hwe qemu-user
+        sudo apt-get install -y qemu-user-binfmt-hwe qemu-user-hwe
 
     - name: Install required packages
       run: |
@@ -317,3 +317,4 @@ jobs:
       env:
         UPDATER_TOKEN: ${{ secrets.UPDATER_TOKEN }}
       run: bash scripts/ci/manifests.sh publish
+```[cite: 2]
