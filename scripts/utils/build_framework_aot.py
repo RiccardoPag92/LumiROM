@@ -393,6 +393,8 @@ def main() -> int:
     if not shutil.which("debugfs"):
         die("debugfs not found; install e2fsprogs")
 
+    log(f"qemu binaries: arm64={qemu}, arm={qemu_arm}")
+
     work_parent = Path(args.work_dir) if args.work_dir else Path(tempfile.gettempdir())
     work_parent.mkdir(parents=True, exist_ok=True)
 
@@ -460,19 +462,29 @@ for j in $(echo "$BCP" | tr ':' ' '); do
 done
 grep -E '^[a-zA-Z]' /system/etc/preloaded-classes | sed 's/\\./\\//g; s/^/L/; s/$/;/' > "$w/classes.txt"
 echo "profman: generating boot profile"
-nice -n 10 $Q64 $ART/profman --create-profile-from="$w/classes.txt" $a --reference-profile-file="$w/boot.prof" --output-profile-type=boot > "$w/profman.log" 2>&1 || {{ echo "profman failed"; tail -n 20 "$w/profman.log"; exit 1; }}
+nice -n 10 $Q64 $ART/profman --create-profile-from="$w/classes.txt" $a --reference-profile-file="$w/boot.prof" --output-profile-type=boot > "$w/profman.log" 2>&1 || {{ echo "profman failed"; cat "$w/profman.log"; exit 1; }}
 build_arch() {{
-  local arch=$1 q=$2 compiler=$3 isa=$4 v=$5 base=$6
-  local c="--instruction-set=$isa --instruction-set-variant=${{v:-generic}} --instruction-set-features=default --android-root=out/empty --compiler-filter=speed --profile-file=$w/boot.prof --generate-mini-debug-info --no-watch-dog -j6 --runtime-arg -Xms64m --runtime-arg -Xmx512m"
-  echo "dex2oat: building $arch primary boot images"
-  nice -n 10 $q $ART/$compiler $c $y --image="$out/$arch/boot.art" --oat-file="$out/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --base=$base --runtime-arg -Xbootclasspath:$DCP --runtime-arg -Xbootclasspath-locations:$DCP > "$w/primary-$arch.log" 2>&1 || {{ echo "$arch primary dex2oat failed"; tail -n 30 "$w/primary-$arch.log"; exit 1; }}
+  local arch=$1 q=$2 compiler=$3 isa=$4 v=$5 base=$6 jobs=$7
+  local c="--instruction-set=$isa --instruction-set-variant=${{v:-generic}} --instruction-set-features=default --android-root=out/empty --compiler-filter=speed --profile-file=$w/boot.prof --generate-mini-debug-info --no-watch-dog -j${{jobs}} --runtime-arg -Xms64m --runtime-arg -Xmx512m"
+  echo "dex2oat: building $arch primary boot images (base=$base, -j$jobs)"
+  nice -n 10 $q $ART/$compiler $c $y --image="$out/$arch/boot.art" --oat-file="$out/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --base=$base --runtime-arg -Xbootclasspath:$DCP --runtime-arg -Xbootclasspath-locations:$DCP > "$w/primary-$arch.log" 2>&1 || return 1
   echo "dex2oat: building $arch extension boot images"
-  nice -n 10 $q $ART/$compiler $c --boot-image="$out/boot.art" $x --single-image --image="$w/$arch/boot.art" --oat-file="$w/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --runtime-arg -Xbootclasspath:$BCP --runtime-arg -Xbootclasspath-locations:$BCP > "$w/ext-$arch.log" 2>&1 || {{ echo "$arch extension dex2oat failed"; tail -n 30 "$w/ext-$arch.log"; exit 1; }}
+  nice -n 10 $q $ART/$compiler $c --boot-image="$out/boot.art" $x --single-image --image="$w/$arch/boot.art" --oat-file="$w/$arch/boot.oat" --oat-location=/system/framework/$arch/boot.oat --runtime-arg -Xbootclasspath:$BCP --runtime-arg -Xbootclasspath-locations:$BCP > "$w/ext-$arch.log" 2>&1 || {{ echo "$arch extension dex2oat failed"; cat "$w/ext-$arch.log"; exit 1; }}
   mv "$w"/$arch/* "$out/$arch/"
   [ -s "$out/$arch/boot-framework.oat" ] && [ -s "$out/$arch/boot-framework-adservices.oat" ] || {{ echo "$arch boot images missing"; exit 1; }}
 }}
-build_arch arm64 $Q64 dex2oat64 arm64 {variant64} 0x70000000
-build_arch arm $Q32 dex2oat32 arm {variant32} 0x70000000
+build_arch arm64 "$Q64" dex2oat64 arm64 "{variant64}" 0x70000000 6 || {{ echo "arm64 dex2oat failed"; cat "$w/primary-arm64.log" 2>/dev/null; exit 1; }}
+arm_ok=0
+for base in 0x70000000 0x60000000 0x50000000; do
+  rm -rf "$out/arm" "$w/arm"; mkdir -p "$out/arm" "$w/arm"
+  if build_arch arm "$Q32" dex2oat32 arm "{variant32}" "$base" 2; then
+    arm_ok=1
+    break
+  fi
+  echo "arm primary dex2oat failed at base=$base"
+  tail -n 60 "$w/primary-arm.log" 2>/dev/null || true
+done
+[ "$arm_ok" -eq 1 ] || {{ echo "arm dex2oat failed across all bases"; exit 1; }}
 rm -rf "$out/work"
 echo "ART boot images built"
 """,
