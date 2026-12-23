@@ -118,19 +118,24 @@ def parse_classpath_pb(data: bytes) -> list[str]:
     return paths
 
 
-def find_tool(name: str, env_name: str | None = None) -> str:
+def find_tool(
+    name: str,
+    env_name: str | None = None,
+    fallbacks: tuple[str, ...] = (),
+) -> str:
     if env_name and os.environ.get(env_name):
         candidate = os.environ[env_name]
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
         die(f"{env_name}={candidate} is not executable")
-    found = shutil.which(name)
-    if not found:
-        die(
-            f"{name} not found; install qemu-user-static / bubblewrap "
-            "(scripts/utils/install_packages.sh does this automatically)"
-        )
-    return found
+    for candidate_name in (name, *fallbacks):
+        found = shutil.which(candidate_name)
+        if found:
+            return found
+    die(
+        f"{name} not found; install qemu-user-static / bubblewrap "
+        "(scripts/utils/install_packages.sh does this automatically)"
+    )
 
 
 def debugfs_cat(image: Path, guest_path: str) -> bytes:
@@ -374,8 +379,16 @@ def main() -> int:
     if not apex_dir.is_dir():
         die(f"apex directory not found: {apex_dir}")
 
-    qemu = find_tool("qemu-aarch64-static", "QEMU_AARCH64_STATIC")
-    qemu_arm = find_tool("qemu-arm-static", "QEMU_ARM_STATIC")
+    qemu = find_tool(
+        "qemu-aarch64-static",
+        "QEMU_AARCH64_STATIC",
+        fallbacks=("qemu-aarch64", "qemu-aarch64-linux-gnu"),
+    )
+    qemu_arm = find_tool(
+        "qemu-arm-static",
+        "QEMU_ARM_STATIC",
+        fallbacks=("qemu-arm", "qemu-arm-linux-gnu"),
+    )
     bwrap = find_tool("bwrap", "BWRAP")
     if not shutil.which("debugfs"):
         die("debugfs not found; install e2fsprogs")
