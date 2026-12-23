@@ -93,6 +93,8 @@ jobs:
 
     - name: Install required packages
       run: |
+        sed -i 's/\bqemu-user-static\b/qemu-user-binfmt-hwe/g' scripts/utils/install_packages.sh
+        grep -rn "qemu-user-static" scripts/ || true
         source scripts/utils/install_packages.sh
         deps_install
 
