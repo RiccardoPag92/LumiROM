@@ -317,4 +317,3 @@ jobs:
       env:
         UPDATER_TOKEN: ${{ secrets.UPDATER_TOKEN }}
       run: bash scripts/ci/manifests.sh publish
-```[cite: 2]
